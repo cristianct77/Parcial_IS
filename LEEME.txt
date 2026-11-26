@@ -1,0 +1,39 @@
+RichPOS - Sistema de Gestión para la Pollería "Rich"
+Módulos 01 (Gestión de pedidos), 02 (Gestión de domicilios) y 03 (Inventario y abastecimiento)
+
+REQUISITOS
+- JDK 17 o superior
+- Apache Tomcat 10.1 (Jakarta EE 10)
+- MySQL 8.0
+- Maven 3.8 o superior (o un IDE con soporte Maven: NetBeans, IntelliJ IDEA, Eclipse)
+
+INSTALACIÓN
+1. Crear la base de datos ejecutando en MySQL, en este orden:
+     sql/01_esquema.sql
+     sql/02_datos.sql
+2. Revisar el usuario y la contraseña de MySQL en:
+     src/main/resources/richpos.properties
+3. Compilar y empaquetar:
+     mvn clean package
+   Se genera target/RichPOS.war
+4. Copiar RichPOS.war en la carpeta webapps de Tomcat (o ejecutar el proyecto desde el IDE con Tomcat 10).
+5. Abrir http://localhost:8080/RichPOS
+
+USUARIOS DE PRUEBA (contraseña: Rich2026*)
+- propietario      Administrador
+- atencion1        Atención al Cliente
+- operativo1       Área Operativa
+- contabilidad1    Contabilidad y Finanzas
+Domiciliarios de prueba: usuario y contraseña iguales al documento
+- 1012345678 (DOM-01)
+- 1098765432 (DOM-02)
+Los domiciliarios que registre el administrador ingresan con su documento como usuario y contraseña.
+
+ESTRUCTURA
+- src/main/java/com/richpos/datos     Driver (acceso a datos)
+- src/main/java/com/richpos/logica    Validacion y clases lógicas (Pedido, Comanda, Corte, Paquete, Domiciliario,
+                                      Entrega, CobroEntrega, NovedadEntrega, Producto, Lote, Factura,
+                                      MovimientoInventario, Merma, AlertaStock, OrdenCompra, ...)
+- src/main/java/com/richpos/control   Servlets de cada interfaz
+- src/main/webapp/WEB-INF/vistas      Páginas JSP de las interfaces
+- sql                                 Script de la base de datos y datos de prueba
