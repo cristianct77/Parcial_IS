@@ -1,4 +1,5 @@
 -- RichPOS: datos iniciales de prueba (contraseña de los usuarios de prueba: Rich2026*)
+SET NAMES utf8mb4;
 USE richpos;
 
 INSERT INTO usuario (nombre_usuario, contrasena_hash, rol, activo) VALUES
@@ -34,3 +35,11 @@ INSERT INTO orden_compra (id_proveedor, valor_total, estado) VALUES
  (2, 642500.00, 'Generada');
 
 INSERT INTO ubicacion_almacen (nombre, activa) VALUES ('Nevera 1', 1), ('Nevera 2', 1);
+
+-- Módulo 04: precio vigente inicial de cada producto (historial de precios)
+INSERT INTO precio_producto (id_producto, id_usuario, precio_kg, costo_ref_kg, margen_pct, fecha_inicio, fecha_fin, fecha_registro, estado)
+SELECT id_producto, 1, precio_kg, NULL, NULL, '2026-11-01', NULL, '2026-11-01 06:00:00', 'Vigente' FROM producto;
+
+-- Módulo 05: categorías de gasto
+INSERT INTO categoria_gasto (nombre, activa) VALUES
+ ('Arriendo', 1), ('Servicios públicos', 1), ('Nómina', 1), ('Transporte', 1), ('Empaques e insumos', 1), ('Mantenimiento', 1), ('Otros', 1);

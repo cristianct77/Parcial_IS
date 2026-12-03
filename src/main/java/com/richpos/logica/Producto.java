@@ -20,6 +20,9 @@ public class Producto {
     private BigDecimal stockMinimoKg;
     private LocalDateTime fechaUltimoMov;
     private boolean activo;
+    private BigDecimal margenMinimoPct;
+    private java.time.LocalDate fechaVigencia;
+    private Promocion promocion;
 
     static Producto mapear(ResultSet rs) throws SQLException {
         Producto p = new Producto();
@@ -31,6 +34,7 @@ public class Producto {
         Timestamp t = rs.getTimestamp("fecha_ultimo_mov");
         p.fechaUltimoMov = t == null ? null : t.toLocalDateTime();
         p.activo = rs.getBoolean("activo");
+        p.margenMinimoPct = rs.getBigDecimal("margen_minimo_pct");
         return p;
     }
 
@@ -105,6 +109,35 @@ public class Producto {
         }
     }
 
+    // ------------------------------------------------------------------ módulo 04
+    /** Guarda el margen mínimo (porcentaje sobre el costo) del producto. */
+    public static boolean configurarMargenMinimo(int idProducto, BigDecimal margenMinimoPct) throws SQLException {
+        return Driver.ejecutar("UPDATE producto SET margen_minimo_pct = ? WHERE id_producto = ? AND activo = 1", margenMinimoPct, idProducto) > 0;
+    }
+
+    /** Copia el precio vigente en el producto (redundancia controlada que usa el registro de pedidos). */
+    public static boolean actualizarPrecio(Connection con, int idProducto, BigDecimal precioKg) throws SQLException {
+        return Driver.ejecutar(con, "UPDATE producto SET precio_kg = ? WHERE id_producto = ?", precioKg, idProducto) > 0;
+    }
+
+    /** Productos activos con su precio vigente, la fecha desde la que aplica y la promoción activa, si existe. */
+    public static List<Producto> consultarPreciosVigentes() throws SQLException {
+        Promocion.actualizarEstadosVigencia();
+        try (Connection con = Driver.solicitarConexion()) {
+            List<Producto> lista = Driver.consultar(con, "SELECT p.*, (SELECT pp.fecha_inicio FROM precio_producto pp WHERE pp.id_producto = p.id_producto "
+                    + "AND pp.estado = 'Vigente' ORDER BY pp.id_precio DESC LIMIT 1) AS fecha_vigencia FROM producto p WHERE p.activo = 1 ORDER BY p.nombre", rs -> {
+                Producto p = mapear(rs);
+                java.sql.Date f = rs.getDate("fecha_vigencia");
+                p.fechaVigencia = f == null ? null : f.toLocalDate();
+                return p;
+            });
+            for (Producto p : lista) {
+                p.promocion = Promocion.consultarPromocionActiva(con, p.idProducto);
+            }
+            return lista;
+        }
+    }
+
     /** Normal, Bajo (stock menor que el mínimo) o Agotado (stock igual a 0). */
     public String calcularEstadoStock() {
         if (stockActualKg.signum() == 0) {
@@ -121,4 +154,8 @@ public class Producto {
     public LocalDateTime getFechaUltimoMov() { return fechaUltimoMov; }
     public boolean isActivo() { return activo; }
     public String getEstadoStock() { return calcularEstadoStock(); }
+    public BigDecimal getMargenMinimoPct() { return margenMinimoPct; }
+    public java.time.LocalDate getFechaVigencia() { return fechaVigencia; }
+    public Promocion getPromocion() { return promocion; }
+    public BigDecimal getPrecioConDescuento() { return promocion == null ? null : promocion.calcularPrecioConDescuento(precioKg); }
 }

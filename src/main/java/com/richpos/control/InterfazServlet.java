@@ -112,6 +112,14 @@ public abstract class InterfazServlet extends HttpServlet {
         }
     }
 
+    protected static java.time.LocalDate fecha(HttpServletRequest req, String p) {
+        try {
+            return java.time.LocalDate.parse(req.getParameter(p));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     protected static String texto(HttpServletRequest req, String p) {
         String s = req.getParameter(p);
         return s == null ? null : s.trim();

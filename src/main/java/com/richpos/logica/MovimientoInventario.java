@@ -37,6 +37,72 @@ public class MovimientoInventario {
         return m;
     }
 
+    // ------------------------------------------------------------------ módulo 04: costo por kilo
+    /** Costo por kilo de un producto en un periodo, con el precio vigente y el margen que resulta. */
+    public static class CostoProducto {
+        private int idProducto;
+        private String nombreProducto;
+        private BigDecimal ultimoCosto;
+        private BigDecimal costoPromedio;
+        private BigDecimal kilosEntrada;
+        private BigDecimal precioVigente;
+        private BigDecimal margenMinimo;
+
+        public BigDecimal getMargen() {
+            return costoPromedio == null || costoPromedio.signum() == 0 ? null
+                    : precioVigente.subtract(costoPromedio).multiply(new BigDecimal("100")).divide(costoPromedio, 1, java.math.RoundingMode.HALF_UP);
+        }
+
+        public boolean isMargenBajo() {
+            BigDecimal m = getMargen();
+            return m != null && margenMinimo != null && m.compareTo(margenMinimo) < 0;
+        }
+
+        public int getIdProducto() { return idProducto; }
+        public String getNombreProducto() { return nombreProducto; }
+        public BigDecimal getUltimoCosto() { return ultimoCosto; }
+        public BigDecimal getCostoPromedio() { return costoPromedio; }
+        public BigDecimal getKilosEntrada() { return kilosEntrada; }
+        public BigDecimal getPrecioVigente() { return precioVigente; }
+        public BigDecimal getMargenMinimo() { return margenMinimo; }
+    }
+
+    /** Último costo y costo promedio ponderado de las entradas del periodo (Σ kg × costo ÷ Σ kg) por producto activo. */
+    public static List<CostoProducto> consultarCostoPorKilo(java.time.LocalDate fechaDesde, java.time.LocalDate fechaHasta) throws SQLException {
+        return Driver.consultar("SELECT p.id_producto, p.nombre, p.precio_kg, p.margen_minimo_pct, "
+                + "(SELECT SUM(m.cantidad_kg * m.costo_kg) / SUM(m.cantidad_kg) FROM movimiento_inventario m WHERE m.id_producto = p.id_producto AND m.tipo = 'ENTRADA' "
+                + " AND m.costo_kg IS NOT NULL AND DATE(m.fecha) BETWEEN ? AND ?) AS costo_promedio, "
+                + "(SELECT SUM(m.cantidad_kg) FROM movimiento_inventario m WHERE m.id_producto = p.id_producto AND m.tipo = 'ENTRADA' "
+                + " AND m.costo_kg IS NOT NULL AND DATE(m.fecha) BETWEEN ? AND ?) AS kilos, "
+                + "(SELECT m.costo_kg FROM movimiento_inventario m WHERE m.id_producto = p.id_producto AND m.tipo = 'ENTRADA' AND m.costo_kg IS NOT NULL "
+                + " AND DATE(m.fecha) <= ? ORDER BY m.fecha DESC, m.id_movimiento DESC LIMIT 1) AS ultimo_costo "
+                + "FROM producto p WHERE p.activo = 1 ORDER BY p.nombre", rs -> {
+            CostoProducto c = new CostoProducto();
+            c.idProducto = rs.getInt("id_producto");
+            c.nombreProducto = rs.getString("nombre");
+            c.precioVigente = rs.getBigDecimal("precio_kg");
+            c.margenMinimo = rs.getBigDecimal("margen_minimo_pct");
+            BigDecimal cp = rs.getBigDecimal("costo_promedio");
+            c.costoPromedio = cp == null ? null : cp.setScale(0, java.math.RoundingMode.HALF_UP);
+            c.kilosEntrada = rs.getBigDecimal("kilos");
+            c.ultimoCosto = rs.getBigDecimal("ultimo_costo");
+            return c;
+        }, fechaDesde, fechaHasta, fechaDesde, fechaHasta, fechaHasta);
+    }
+
+    /** Último costo por kilo registrado en una entrada del producto, o null si no tiene entradas con costo. */
+    public static BigDecimal consultarUltimoCosto(Connection con, int idProducto) throws SQLException {
+        return Driver.consultarUno(con, "SELECT costo_kg FROM movimiento_inventario WHERE id_producto = ? AND tipo = 'ENTRADA' AND costo_kg IS NOT NULL "
+                + "ORDER BY fecha DESC, id_movimiento DESC LIMIT 1", rs -> rs.getBigDecimal(1), idProducto);
+    }
+
+    /** Módulo 05: costo promedio ponderado de todas las entradas del producto hasta la fecha indicada (0 si no hay entradas con costo). */
+    public static BigDecimal calcularCostoPromedio(Connection con, int idProducto, java.time.LocalDate hasta) throws SQLException {
+        BigDecimal c = Driver.consultarUno(con, "SELECT SUM(cantidad_kg * costo_kg) / SUM(cantidad_kg) FROM movimiento_inventario WHERE id_producto = ? "
+                + "AND tipo = 'ENTRADA' AND costo_kg IS NOT NULL AND DATE(fecha) <= ?", rs -> rs.getBigDecimal(1), idProducto, hasta);
+        return c == null ? BigDecimal.ZERO : c;
+    }
+
     // ------------------------------------------------------------------ entradas
     /** Regla: factura del lote Conciliada y lote sin ingresar (estado Pesado). */
     public static boolean verificarFacturaConciliada(int idLote) throws SQLException {

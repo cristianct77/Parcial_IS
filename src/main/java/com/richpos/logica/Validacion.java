@@ -1,7 +1,9 @@
 package com.richpos.logica;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,14 +17,18 @@ public class Validacion {
     private String mensaje = "";
 
     /** Interfaces y roles autorizados (el Administrador accede a todas excepto la interfaz entrega). */
-    private static final Map<String, Set<String>> PERMISOS = Map.of(
-            "pedidos", Set.of(Rol.ADMINISTRADOR, Rol.ATENCION),
-            "preparacion", Set.of(Rol.ADMINISTRADOR, Rol.OPERATIVA),
-            "domiciliarios", Set.of(Rol.ADMINISTRADOR),
-            "despacho", Set.of(Rol.ADMINISTRADOR, Rol.OPERATIVA),
-            "entrega", Set.of(Rol.DOMICILIARIO),
-            "abastecimiento", Set.of(Rol.ADMINISTRADOR, Rol.OPERATIVA),
-            "inventario", Set.of(Rol.ADMINISTRADOR, Rol.CONTABILIDAD));
+    private static final Map<String, Set<String>> PERMISOS = Map.ofEntries(
+            Map.entry("pedidos", Set.of(Rol.ADMINISTRADOR, Rol.ATENCION)),
+            Map.entry("preparacion", Set.of(Rol.ADMINISTRADOR, Rol.OPERATIVA)),
+            Map.entry("domiciliarios", Set.of(Rol.ADMINISTRADOR)),
+            Map.entry("despacho", Set.of(Rol.ADMINISTRADOR, Rol.OPERATIVA)),
+            Map.entry("entrega", Set.of(Rol.DOMICILIARIO)),
+            Map.entry("abastecimiento", Set.of(Rol.ADMINISTRADOR, Rol.OPERATIVA)),
+            Map.entry("inventario", Set.of(Rol.ADMINISTRADOR, Rol.CONTABILIDAD)),
+            Map.entry("precios", Set.of(Rol.ADMINISTRADOR, Rol.CONTABILIDAD)),
+            Map.entry("caja", Set.of(Rol.ADMINISTRADOR, Rol.ATENCION, Rol.CONTABILIDAD)),
+            Map.entry("contabilidad", Set.of(Rol.ADMINISTRADOR, Rol.CONTABILIDAD)),
+            Map.entry("reportes", Set.of(Rol.ADMINISTRADOR, Rol.CONTABILIDAD)));
 
     public String getMensaje() {
         return mensaje;
@@ -318,6 +324,187 @@ public class Validacion {
         }
         if ("Otro".equals(motivo) && (descripcion == null || descripcion.isBlank())) {
             return error("La descripción es obligatoria cuando el motivo es Otro.");
+        }
+        return ok();
+    }
+
+    // ------------------------------------------------------------------ comunes a los módulos 04 y 05
+    private static final BigDecimal CIEN = new BigDecimal("100");
+
+    private static boolean entero(BigDecimal v) {
+        return v.stripTrailingZeros().scale() <= 0;
+    }
+
+    /** Periodo con fechas, la inicial no posterior a la final y de máximo {@code maxDias} días. */
+    public boolean validarPeriodo(LocalDate fechaDesde, LocalDate fechaHasta, int maxDias) {
+        if (fechaDesde == null || fechaHasta == null) {
+            return error("Digite la fecha inicial y la fecha final del periodo.");
+        }
+        if (fechaDesde.isAfter(fechaHasta)) {
+            return error("Revise las fechas del periodo: la fecha inicial es posterior a la final.");
+        }
+        if (ChronoUnit.DAYS.between(fechaDesde, fechaHasta) + 1 > maxDias) {
+            return error("Revise las fechas del periodo: el máximo es de " + maxDias + " días.");
+        }
+        return ok();
+    }
+
+    public boolean validarPeriodo(LocalDate fechaDesde, LocalDate fechaHasta) {
+        return validarPeriodo(fechaDesde, fechaHasta, 366);
+    }
+
+    public boolean validarSeleccion(Integer idRegistro) {
+        if (idRegistro == null || idRegistro <= 0) {
+            return error("Seleccione un registro de la lista.");
+        }
+        return ok();
+    }
+
+    public boolean validarPermisoConsulta(Integer idUsuario) {
+        if (idUsuario == null) {
+            return error("Usuario no autorizado.");
+        }
+        return ok();
+    }
+
+    public boolean validarDecision(String decision, String motivo) {
+        if (!"Aprobar".equals(decision) && !"Rechazar".equals(decision)) {
+            return error("Seleccione Aprobar o Rechazar.");
+        }
+        if ("Rechazar".equals(decision) && (motivo == null || motivo.trim().length() < 10)) {
+            return error("Para rechazar escriba el motivo (mínimo 10 caracteres).");
+        }
+        if (motivo != null && motivo.length() > 200) {
+            return error("El motivo admite máximo 200 caracteres.");
+        }
+        return ok();
+    }
+
+    // ------------------------------------------------------------------ módulo 04
+    public boolean validarMargenMinimo(BigDecimal margenMinimoPct) {
+        if (margenMinimoPct == null || margenMinimoPct.signum() < 0 || margenMinimoPct.compareTo(new BigDecimal("200")) > 0
+                || margenMinimoPct.stripTrailingZeros().scale() > 1) {
+            return error("El margen mínimo debe ser un número entre 0 y 200 con máximo un decimal.");
+        }
+        return ok();
+    }
+
+    public boolean validarDatosPrecio(BigDecimal precioKg, LocalDate fechaInicio) {
+        if (precioKg == null || precioKg.signum() <= 0 || !entero(precioKg) || precioKg.remainder(CIEN).signum() != 0) {
+            return error("Precio por kilo: digite un valor mayor que 0, sin decimales y múltiplo de $100.");
+        }
+        if (fechaInicio == null || fechaInicio.isBefore(LocalDate.now())) {
+            return error("Fecha de inicio: debe ser igual o posterior a hoy.");
+        }
+        return ok();
+    }
+
+    public boolean validarFiltroHistorial(Integer idProducto, LocalDate fechaDesde, LocalDate fechaHasta) {
+        if (idProducto == null) {
+            return error("Seleccione el producto.");
+        }
+        return validarPeriodo(fechaDesde, fechaHasta, 366);
+    }
+
+    public boolean validarDatosPromocion(String tipo, BigDecimal valor, BigDecimal pesoMinimoKg, LocalDate fechaInicio, LocalDate fechaFin) {
+        if (!"Porcentaje".equals(tipo) && !"Precio especial".equals(tipo)) {
+            return error("Tipo de descuento: seleccione Porcentaje o Precio especial.");
+        }
+        if (valor == null || valor.signum() <= 0) {
+            return error("Valor: digite un valor mayor que 0.");
+        }
+        if ("Porcentaje".equals(tipo) && (valor.compareTo(BigDecimal.ONE) < 0 || valor.compareTo(new BigDecimal("50")) > 0)) {
+            return error("Valor: el porcentaje debe estar entre 1 y 50.");
+        }
+        if (pesoMinimoKg == null || pesoMinimoKg.compareTo(new BigDecimal("0.50")) < 0 || pesoMinimoKg.compareTo(new BigDecimal("20")) > 0) {
+            return error("Peso mínimo: debe estar entre 0,50 y 20,00 kg.");
+        }
+        if (fechaInicio == null || fechaFin == null || fechaInicio.isBefore(LocalDate.now())) {
+            return error("Vigencia: la fecha de inicio debe ser igual o posterior a hoy.");
+        }
+        if (fechaFin.isBefore(fechaInicio) || ChronoUnit.DAYS.between(fechaInicio, fechaFin) + 1 > 31) {
+            return error("Vigencia: la fecha de fin debe ser posterior al inicio y la vigencia máxima es de 31 días.");
+        }
+        return ok();
+    }
+
+    public boolean validarDatosLista(String observacion) {
+        if (observacion != null && observacion.length() > 200) {
+            return error("La observación admite máximo 200 caracteres.");
+        }
+        return ok();
+    }
+
+    // ------------------------------------------------------------------ módulo 05
+    public boolean validarBaseInicial(BigDecimal baseInicial) {
+        if (baseInicial == null || baseInicial.signum() < 0 || baseInicial.compareTo(new BigDecimal("1000000")) > 0 || !entero(baseInicial)) {
+            return error("La base inicial debe estar entre $0 y $1.000.000, sin decimales.");
+        }
+        return ok();
+    }
+
+    public boolean validarDatosGasto(String descripcion, BigDecimal valor, LocalDate fechaGasto, String medioPago, String numeroSoporte) {
+        if (descripcion == null || descripcion.trim().length() < 5 || descripcion.length() > 120) {
+            return error("Descripción: escriba entre 5 y 120 caracteres.");
+        }
+        if (valor == null || valor.signum() <= 0 || !entero(valor)) {
+            return error("Valor: digite un valor mayor que 0 sin decimales.");
+        }
+        if (fechaGasto == null || fechaGasto.isAfter(LocalDate.now())) {
+            return error("Fecha: la fecha del gasto no puede ser posterior a hoy.");
+        }
+        if (!"Efectivo".equals(medioPago) && !"Transferencia".equals(medioPago)) {
+            return error("Seleccione el medio de pago.");
+        }
+        if (numeroSoporte == null || numeroSoporte.isBlank() || numeroSoporte.length() > 20) {
+            return error("Soporte: digite el número de la factura o recibo (máximo 20 caracteres).");
+        }
+        return ok();
+    }
+
+    public boolean validarArqueo(BigDecimal efectivoContado, String observacion) {
+        if (efectivoContado == null || efectivoContado.signum() < 0 || !entero(efectivoContado)) {
+            return error("Efectivo contado: digite un valor mayor o igual a 0 sin decimales.");
+        }
+        if (observacion != null && observacion.length() > 200) {
+            return error("La observación admite máximo 200 caracteres.");
+        }
+        return ok();
+    }
+
+    public boolean validarFiltroProveedor(Integer idProveedor) {
+        if (idProveedor != null && idProveedor <= 0) {
+            return error("Seleccione un proveedor válido.");
+        }
+        return ok();
+    }
+
+    public boolean validarDatosPago(BigDecimal valor, String medioPago, String comprobante) {
+        if (valor == null || valor.signum() <= 0 || !entero(valor)) {
+            return error("Valor: digite un valor mayor que 0 sin decimales.");
+        }
+        if (!"Efectivo".equals(medioPago) && !"Transferencia".equals(medioPago)) {
+            return error("Seleccione el medio de pago.");
+        }
+        if ("Transferencia".equals(medioPago) && (comprobante == null || comprobante.isBlank() || comprobante.length() > 20)) {
+            return error("Para transferencias digite el número del comprobante (máximo 20 caracteres).");
+        }
+        return ok();
+    }
+
+    public boolean validarParametrosReporte(LocalDate fechaDesde, LocalDate fechaHasta, String canal) {
+        if (!Set.of("Todos", "Local", "Domicilio").contains(canal == null ? "" : canal)) {
+            return error("Seleccione el canal: Todos, Local o Domicilio.");
+        }
+        return validarPeriodo(fechaDesde, fechaHasta, 366);
+    }
+
+    public boolean validarFormato(Integer idReporte, String formato) {
+        if (idReporte == null) {
+            return error("Seleccione el reporte.");
+        }
+        if (!"CSV".equals(formato)) {
+            return error("Formato no soportado.");
         }
         return ok();
     }

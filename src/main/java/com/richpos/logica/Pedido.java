@@ -16,6 +16,8 @@ public class Pedido {
 
     /** Línea del pedido: producto, peso real y precio vigente al registrar. */
     public static class DetallePedido {
+        private int idDetalle;
+        private BigDecimal descuento = BigDecimal.ZERO;
         private int idProducto;
         private String nombreProducto;
         private BigDecimal pesoKg;
@@ -35,6 +37,8 @@ public class Pedido {
         public BigDecimal getPesoKg() { return pesoKg; }
         public BigDecimal getPrecioKg() { return precioKg; }
         public BigDecimal getSubtotal() { return subtotal; }
+        public int getIdDetalle() { return idDetalle; }
+        public BigDecimal getDescuento() { return descuento; }
     }
 
     private int idPedido;
@@ -117,11 +121,22 @@ public class Pedido {
         }
     }
 
-    /** Calcula y guarda el total como la suma de peso × precio de cada línea. */
+    /** Calcula y guarda el total como la suma de (peso × precio − descuento por promoción) de cada línea. */
     public static BigDecimal calcularTotal(Connection con, int idPedido) throws SQLException {
-        BigDecimal total = Driver.consultarUno(con, "SELECT COALESCE(SUM(subtotal), 0) FROM detalle_pedido WHERE id_pedido = ?", rs -> rs.getBigDecimal(1), idPedido);
+        BigDecimal total = Driver.consultarUno(con, "SELECT COALESCE(SUM(subtotal - descuento), 0) FROM detalle_pedido WHERE id_pedido = ?", rs -> rs.getBigDecimal(1), idPedido);
         Driver.ejecutar(con, "UPDATE pedido SET total = ? WHERE id_pedido = ?", total, idPedido);
         return total;
+    }
+
+    /** Módulo 04: recalcula el total después de aplicar o retirar promociones. */
+    public static BigDecimal recalcularTotal(Connection con, int idPedido) throws SQLException {
+        return calcularTotal(con, idPedido);
+    }
+
+    /** Pedidos registrados, sin comanda y pendientes de pago: los que admiten promociones. */
+    public static List<Pedido> consultarPedidosModificables() throws SQLException {
+        return Driver.consultar(SELECT + "WHERE p.estado = 'Registrado' AND p.estado_pago = 'Pendiente' AND p.total > 0 "
+                + "AND NOT EXISTS (SELECT 1 FROM comanda c WHERE c.id_pedido = p.id_pedido AND c.estado <> 'Anulada') ORDER BY p.fecha", Pedido::mapear);
     }
 
     public static List<Pedido> consultarPedidosRegistrados() throws SQLException {
@@ -137,6 +152,8 @@ public class Pedido {
         if (p != null) {
             p.detalle = Driver.consultar(con, "SELECT d.*, pr.nombre FROM detalle_pedido d JOIN producto pr ON pr.id_producto = d.id_producto WHERE d.id_pedido = ?", rs -> {
                 DetallePedido d = new DetallePedido();
+                d.idDetalle = rs.getInt("id_detalle");
+                d.descuento = rs.getBigDecimal("descuento");
                 d.idProducto = rs.getInt("id_producto");
                 d.nombreProducto = rs.getString("nombre");
                 d.pesoKg = rs.getBigDecimal("peso_kg");

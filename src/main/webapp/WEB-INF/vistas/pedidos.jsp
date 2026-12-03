@@ -45,6 +45,33 @@
 </div>
 
 <div class="panel">
+    <h3>Consultar precios vigentes</h3>
+    <table>
+        <tr><th>Producto</th><th>Precio por kg</th><th>Vigente desde</th><th>Promoción activa</th><th>Precio con descuento</th></tr>
+        <c:forEach var="p" items="${preciosVigentes}">
+            <tr><td><c:out value="${p.nombre}"/></td><td>$<fmt:formatNumber value="${p.precioKg}" maxFractionDigits="0"/></td>
+                <td>${p.fechaVigencia}</td>
+                <td><c:if test="${not empty p.promocion}"><span class="tag tg">${p.promocion.codigo}</span> ${p.promocion.condicion}</c:if></td>
+                <td><c:if test="${not empty p.promocion}">$<fmt:formatNumber value="${p.precioConDescuento}" maxFractionDigits="0"/></c:if></td></tr>
+        </c:forEach>
+    </table>
+</div>
+
+<div class="panel">
+    <h3>Aplicar promoción al pedido · pedidos registrados pendientes de pago</h3>
+    <table>
+        <tr><th>Pedido</th><th>Cliente</th><th>Total</th><th>Acción</th></tr>
+        <c:forEach var="p" items="${pedidosModificables}">
+            <tr><td>${p.codigo}</td><td><c:out value="${p.nombreCliente}"/></td><td>$<fmt:formatNumber value="${p.total}" maxFractionDigits="0"/></td>
+                <td><form method="post" action="${pageContext.request.contextPath}/pedidos">
+                    <input type="hidden" name="accion" value="aplicarPromocion"><input type="hidden" name="idPedido" value="${p.idPedido}">
+                    <button type="submit" class="sec">Aplicar promoción</button></form></td></tr>
+        </c:forEach>
+        <c:if test="${empty pedidosModificables}"><tr><td colspan="4" class="muted">No hay pedidos que admitan promociones.</td></tr></c:if>
+    </table>
+</div>
+
+<div class="panel">
     <h3>Generar comanda · pedidos registrados con total calculado</h3>
     <table>
         <tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Pago</th><th>Estado</th><th>Acción</th></tr>

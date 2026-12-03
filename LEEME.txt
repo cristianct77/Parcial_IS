@@ -1,5 +1,6 @@
 RichPOS - Sistema de Gestión para la Pollería "Rich"
-Módulos 01 (Gestión de pedidos), 02 (Gestión de domicilios) y 03 (Inventario y abastecimiento)
+Módulos 01 (Gestión de pedidos), 02 (Gestión de domicilios), 03 (Inventario y abastecimiento),
+04 (Precios y promociones) y 05 (Reportes y contabilidad)
 
 REQUISITOS
 - JDK 17 o superior
@@ -33,7 +34,25 @@ ESTRUCTURA
 - src/main/java/com/richpos/datos     Driver (acceso a datos)
 - src/main/java/com/richpos/logica    Validacion y clases lógicas (Pedido, Comanda, Corte, Paquete, Domiciliario,
                                       Entrega, CobroEntrega, NovedadEntrega, Producto, Lote, Factura,
-                                      MovimientoInventario, Merma, AlertaStock, OrdenCompra, ...)
+                                      MovimientoInventario, Merma, AlertaStock, OrdenCompra, PrecioProducto,
+                                      Promocion, PromocionPedido, ListaPrecios, CajaDiaria, GastoOperativo,
+                                      PagoProveedor, ReporteVentas, EstadoResultados, ...)
 - src/main/java/com/richpos/control   Servlets de cada interfaz
 - src/main/webapp/WEB-INF/vistas      Páginas JSP de las interfaces
 - sql                                 Script de la base de datos y datos de prueba
+
+INTERFACES POR ROL
+- Administrador:            todas, excepto la interfaz entrega
+- Atención al Cliente:      pedidos (incluye precios vigentes y aplicar promoción) y caja (abrir caja)
+- Área Operativa:           preparación, despacho y abastecimiento
+- Contabilidad y Finanzas:  inventario y finanzas, precios, caja (cierre), contabilidad y reportes
+- Domiciliario:             entrega
+
+NOTAS DE LOS MÓDULOS 04 Y 05
+- El costo por kilo sale de las entradas de inventario (módulo 03). Mientras no se ingrese un lote,
+  la consulta de costos muestra "Sin entradas" y los precios se guardan sin costo de referencia.
+- Las promociones las crea el Administrador y las aprueba Contabilidad y Finanzas.
+- La caja del día la abre Atención al Cliente y la cierra Contabilidad y Finanzas. Los gastos y pagos
+  en efectivo necesitan la caja del día abierta. La utilidad de un periodo se calcula con sus cajas cerradas.
+- El reporte de ventas se exporta a CSV (UTF-8 con punto y coma), que se abre directamente en Excel.
+- Los scripts SQL fijan SET NAMES utf8mb4 para que las tildes de los roles se guarden bien desde cualquier cliente.

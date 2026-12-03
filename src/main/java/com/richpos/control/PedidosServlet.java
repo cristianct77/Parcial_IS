@@ -5,6 +5,7 @@ import com.richpos.logica.Comanda;
 import com.richpos.logica.NovedadEntrega;
 import com.richpos.logica.Pedido;
 import com.richpos.logica.Producto;
+import com.richpos.logica.PromocionPedido;
 import com.richpos.logica.Resultado;
 import com.richpos.logica.Usuario;
 import com.richpos.logica.Validacion;
@@ -15,7 +16,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Interfaz pedidos: Registrar pedido (módulo 01) y Generar comanda (módulo 02). */
+/** Interfaz pedidos: Registrar pedido (módulo 01), Generar comanda (módulo 02), Consultar precios vigentes y Aplicar promoción al pedido (módulo 04). */
 @WebServlet("/pedidos")
 public class PedidosServlet extends InterfazServlet {
 
@@ -31,6 +32,11 @@ public class PedidosServlet extends InterfazServlet {
         req.setAttribute("pedidosRegistrados", Pedido.consultarPedidosRegistrados());
         req.setAttribute("recientes", Pedido.consultarRecientes());
         req.setAttribute("novedades", NovedadEntrega.consultarAbiertas());
+        Validacion v = new Validacion();
+        if (v.validarPermisoConsulta(usuario(req).getIdUsuario())) {
+            req.setAttribute("preciosVigentes", Producto.consultarPreciosVigentes());
+        }
+        req.setAttribute("pedidosModificables", Pedido.consultarPedidosModificables());
     }
 
     @Override
@@ -68,6 +74,23 @@ public class PedidosServlet extends InterfazServlet {
                 return;
             }
             Resultado r = Pedido.registrarPedido(idCliente, u.getIdUsuario(), lineas, metodo, direccion, estadoPago, medio);
+            if (r.isExito()) {
+                ok(req, r.getMensaje());
+            } else {
+                error(req, r.getMensaje());
+            }
+        } else if ("aplicarPromocion".equals(accion)) {
+            Integer idPedido = entero(req, "idPedido");
+            if (!v.validarSeleccion(idPedido)) {
+                error(req, v.getMensaje());
+                return;
+            }
+            String regla = PromocionPedido.verificarPedidoModificable(idPedido);
+            if (regla != null) {
+                error(req, regla);
+                return;
+            }
+            Resultado r = PromocionPedido.aplicarPromociones(idPedido, u.getIdUsuario());
             if (r.isExito()) {
                 ok(req, r.getMensaje());
             } else {

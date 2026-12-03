@@ -25,6 +25,10 @@ public class PrincipalServlet extends HttpServlet {
         INTERFACES.put("entrega", "Interfaz entrega");
         INTERFACES.put("abastecimiento", "Interfaz abastecimiento");
         INTERFACES.put("inventario", "Interfaz inventario y finanzas");
+        INTERFACES.put("precios", "Interfaz precios");
+        INTERFACES.put("caja", "Interfaz caja");
+        INTERFACES.put("contabilidad", "Interfaz contabilidad");
+        INTERFACES.put("reportes", "Interfaz reportes");
     }
 
     @Override
