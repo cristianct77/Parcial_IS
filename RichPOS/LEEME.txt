@@ -1,0 +1,58 @@
+RichPOS - Sistema de Gestión para la Pollería "Rich"
+Módulos 01 (Gestión de pedidos), 02 (Gestión de domicilios), 03 (Inventario y abastecimiento),
+04 (Precios y promociones) y 05 (Reportes y contabilidad)
+
+REQUISITOS
+- JDK 17 o superior
+- Apache Tomcat 10.1 (Jakarta EE 10)
+- MySQL 8.0
+- Maven 3.8 o superior (o un IDE con soporte Maven: NetBeans, IntelliJ IDEA, Eclipse)
+
+INSTALACIÓN
+1. Crear la base de datos ejecutando en MySQL, en este orden:
+     sql/01_esquema.sql
+     sql/02_datos.sql
+2. Revisar el usuario y la contraseña de MySQL en:
+     src/main/resources/richpos.properties
+3. Compilar y empaquetar:
+     mvn clean package
+   Se genera target/RichPOS.war
+4. Copiar RichPOS.war en la carpeta webapps de Tomcat (o ejecutar el proyecto desde el IDE con Tomcat 10).
+5. Abrir http://localhost:8080/RichPOS
+
+USUARIOS DE PRUEBA (contraseña: Rich2026*)
+- propietario      Administrador
+- atencion1        Atención al Cliente
+- operativo1       Área Operativa
+- contabilidad1    Contabilidad y Finanzas
+Domiciliarios de prueba: usuario y contraseña iguales al documento
+- 1012345678 (DOM-01)
+- 1098765432 (DOM-02)
+Los domiciliarios que registre el administrador ingresan con su documento como usuario y contraseña.
+
+ESTRUCTURA
+- src/main/java/com/richpos/datos     Driver (acceso a datos)
+- src/main/java/com/richpos/logica    Validacion y clases lógicas (Pedido, Comanda, Corte, Paquete, Domiciliario,
+                                      Entrega, CobroEntrega, NovedadEntrega, Producto, Lote, Factura,
+                                      MovimientoInventario, Merma, AlertaStock, OrdenCompra, PrecioProducto,
+                                      Promocion, PromocionPedido, ListaPrecios, CajaDiaria, GastoOperativo,
+                                      PagoProveedor, ReporteVentas, EstadoResultados, ...)
+- src/main/java/com/richpos/control   Servlets de cada interfaz
+- src/main/webapp/WEB-INF/vistas      Páginas JSP de las interfaces
+- sql                                 Script de la base de datos y datos de prueba
+
+INTERFACES POR ROL
+- Administrador:            todas, excepto la interfaz entrega
+- Atención al Cliente:      pedidos (incluye precios vigentes y aplicar promoción) y caja (abrir caja)
+- Área Operativa:           preparación, despacho y abastecimiento
+- Contabilidad y Finanzas:  inventario y finanzas, precios, caja (cierre), contabilidad y reportes
+- Domiciliario:             entrega
+
+NOTAS DE LOS MÓDULOS 04 Y 05
+- El costo por kilo sale de las entradas de inventario (módulo 03). Mientras no se ingrese un lote,
+  la consulta de costos muestra "Sin entradas" y los precios se guardan sin costo de referencia.
+- Las promociones las crea el Administrador y las aprueba Contabilidad y Finanzas.
+- La caja del día la abre Atención al Cliente y la cierra Contabilidad y Finanzas. Los gastos y pagos
+  en efectivo necesitan la caja del día abierta. La utilidad de un periodo se calcula con sus cajas cerradas.
+- El reporte de ventas se exporta a CSV (UTF-8 con punto y coma), que se abre directamente en Excel.
+- Los scripts SQL fijan SET NAMES utf8mb4 para que las tildes de los roles se guarden bien desde cualquier cliente.
